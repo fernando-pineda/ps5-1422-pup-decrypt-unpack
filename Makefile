@@ -19,7 +19,13 @@ endif
 
 ELF     := pup1422_decrypt_unpack.elf
 SRCS    := pup_tool.c
-CFLAGS  := -Wall -Werror -g
+CFLAGS  := -Wall -Werror -g \
+  -DINPUT_PUP='"/data/pup/PS5UPDATE.PUP"' \
+  -DDEC_DIR='"/data/pup"' \
+  -DOUTPUT_ROOT='"/data/pup/extracted"' \
+  -DLOG_PATH_USB='"/data/pup/pup.log"' \
+  -DLOG_PATH_DATA='"/data/pup/pup.log"' \
+  -DKEEP_DEC=0
 
 all: $(ELF)
 

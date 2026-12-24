@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,13 +26,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install ps5-payload-sdk
+      - name: Install build tools
         run: |
-          wget -q https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.zip
-          sudo unzip -q -d /opt ps5-payload-sdk.zip
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential binutils clang-18 lld-18 llvm-18 nasm yasm unzip
+      - name: Build ps5-payload-sdk from source
+        env:
+          SDK_REPO: https://github.com/ps5-payload-dev/sdk.git
+          SDK_COMMIT: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+        run: |
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          git clone "$SDK_REPO" "$RUNNER_TEMP/sdk-src"
+          git -C "$RUNNER_TEMP/sdk-src" checkout "$SDK_COMMIT"
+          make -C "$RUNNER_TEMP/sdk-src" DESTDIR="$RUNNER_TEMP/ps5-payload-sdk" -j"$(nproc)" install
+          test -f "$RUNNER_TEMP/ps5-payload-sdk/toolchain/prospero.mk"
+          echo "PS5_PAYLOAD_SDK=$RUNNER_TEMP/ps5-payload-sdk" >> "$GITHUB_ENV"
       - name: Build with -Wall -Werror
         run: |
-          export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
           make clean
           make
           ls -l pup1422_decrypt_unpack.elf
