@@ -95,9 +95,8 @@ LLVM 21 + ps5-payload-sdk v0.50, `-Wall -Werror`, ohne Warnungen).
 - Nach dem PUP-Layer bleiben einzelne SELF-Segmente hardwaregebunden
   AES-verschlüsselt (Entropie ≈ 7,99 bit/Byte) – das ist kein Bug.
 - Network-PUPs (`file_header.flags & 1`) werden abgelehnt.
-- Für 14.22 braucht man einen Einstieg: **ElNino** (WebKit 14.00–14.23, z. B.
-  `https://breadjs.github.io/elnino/`) → `ps5-payload-elfldr` (TCP 9021) bzw.
-  etaHEN; das Payload selbst fordert dann die Rechte an.
+- Für 14.22 braucht man einen Einstieg (WebKit-Exploit → ELF-Loader auf TCP
+  9021 bzw. etaHEN); das Payload selbst fordert dann die Rechte an.
 
 ## Credits
 
@@ -111,8 +110,6 @@ LLVM 21 + ps5-payload-sdk v0.50, `-Wall -Werror`, ohne Warnungen).
   (Extraktionslogik, Dateinamen)
 - **ps5-payload-dev** – SDK, ELF-Loader, Deploy
   ([sdk](https://github.com/ps5-payload-dev/sdk))
-- **BreadJS / Ascend / GK1899** – ElNino
-  ([BreadJS/elnino](https://github.com/BreadJS/elnino))
 - SpecterDev, LeGend, Scene-Collective/l0lhax/idc, LemonHaze – siehe
   Upstream-READMEs
 
