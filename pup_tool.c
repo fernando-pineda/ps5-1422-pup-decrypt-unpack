@@ -1,20 +1,20 @@
 /*
  * PS5 14.22: PUP decrypt + unpack in one payload.
  *
- * Combineert den /dev/pup_update0-Ioctl-Entschluesselungsoracle aus
- * zecoxao/ps5-pup-decrypt mit der Extraktionslogik aus
- * zecoxao/ps5-pup-unpacker in einem einzigen Prozess.
+ * Combines the /dev/pup_update0 ioctl decryption oracle from
+ * zecoxao/ps5-pup-decrypt with the extraction logic from
+ * zecoxao/ps5-pup-unpacker in a single process.
  *
- * Ablauf:
- *   1. BLS-Header (0x400 Bytes) aus INPUT_PUP lesen und verifizieren.
- *   2. Pro BLS-Eintrag: /dev/pup_update0 oeffnen, BLS-Header verifizieren,
- *      inneren PUP-Header + alle Segmente entschluesseln und nach
- *      /mnt/usb0/<entryname>.dec schreiben.
- *   3. Direkt im Anschluss diese .dec-Datei mit demselben Algorithmus wie
- *      pup_unpacker extrahieren (zlib / Blocktabellen / ID-Namen).
+ * Flow:
+ *   1. Read and verify the BLS header (0x400 bytes) from INPUT_PUP.
+ *   2. For each BLS entry: open /dev/pup_update0, verify the BLS header,
+ *      decrypt the inner PUP header + all segments and write them to
+ *      /mnt/usb0/<entryname>.dec.
+ *   3. Immediately extract this .dec file with the same algorithm as
+ *      pup_unpacker (zlib / block tables / ID names).
  *
- * Benoetigt erhohte Privilegien auf der Konsole (kstuff-ng / root).
- * Keine Sony-Binaries, Schluessel oder Firmware-Dateien enthalten.
+ * Requires elevated privileges on the console (kstuff-ng / root).
+ * Contains no Sony binaries, keys or firmware files.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -33,7 +33,7 @@
 #include "inflate.h"
 
 /* ------------------------------------------------------------------ */
-/* Konfiguration                                                       */
+/* Configuration                                                       */
 /* ------------------------------------------------------------------ */
 #ifndef INPUT_PUP
 #define INPUT_PUP       "/mnt/usb0/safe.PS5UPDATE.PUP"
@@ -51,12 +51,12 @@
 #define PUP_DEVICE      "/dev/pup_update0"
 #endif
 #ifndef DEC_DIR
-#define DEC_DIR         "/mnt/usb0"      /* Ort der <entry>.dec-Zwischendatei */
+#define DEC_DIR         "/mnt/usb0"      /* location of the <entry>.dec intermediate file */
 #endif
 #define BLS_HEADER_SIZE 0x400u
 #define BUF_ALIGN       0x4000u
 #ifndef KEEP_DEC
-#define KEEP_DEC        1       /* 0 = .dec-Zwischendatei nach Erfolg loeschen */
+#define KEEP_DEC        1       /* 0 = delete the .dec intermediate file after success */
 #endif
 
 static int log_fd_usb = -1, log_fd_data = -1;
@@ -81,8 +81,8 @@ static void plog(const char *fmt, ...) {
 #define LOG(...) plog(__VA_ARGS__)
 
 /* ------------------------------------------------------------------ */
-/* Privilegien: /dev/pup_update0 benoetigt erhohte ucred-Rechte         */
-/* ( siehe sdk/source/main.c von zecoxao/ps5-pup-decrypt )             */
+/* Privileges: /dev/pup_update0 needs elevated ucred rights              */
+/* ( see sdk/source/main.c in zecoxao/ps5-pup-decrypt )                */
 /* ------------------------------------------------------------------ */
 static int raise_privileges(void) {
   uint8_t full[16], origcaps[16];
@@ -113,7 +113,7 @@ static int raise_privileges(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Strukturen                                                          */
+/* Structures                                                          */
 /* ------------------------------------------------------------------ */
 #define BLS_MAGIC 0x32424C53u   /* "SLB2" */
 #define PUP_MAGIC 0xEEF51454u
@@ -166,7 +166,7 @@ typedef struct {
   uint32_t size;
 } pup_block_info;
 
-/* Ioctl-Argumentstrukturen (identisch zu encryptsrv_args.h) */
+/* ioctl argument structures (same as encryptsrv_args.h) */
 typedef struct { void *buffer; unsigned long length; unsigned long unknown; } verify_blsheader_args;
 typedef struct { void *buffer; size_t length; int type; } decrypt_header_args;
 typedef struct { uint16_t index; void *buffer; size_t length; } verify_segment_args;
@@ -181,7 +181,7 @@ typedef struct {
 } decrypt_segment_block_args;
 
 /* ------------------------------------------------------------------ */
-/* /dev/pup_update0 Ioctl-Oracle                                       */
+/* /dev/pup_update0 ioctl oracle                                       */
 /* ------------------------------------------------------------------ */
 static int translate_type(int type) {
   switch (type) {
@@ -245,7 +245,7 @@ static int encsrv_decrypt_segment_block(int fd, uint16_t entry_index,
 }
 
 /* ------------------------------------------------------------------ */
-/* Hilfsfunktionen                                                     */
+/* Helper functions                                                    */
 /* ------------------------------------------------------------------ */
 static void *aligned_buf(size_t size) {
   size = (size + BUF_ALIGN - 1) & ~(BUF_ALIGN - 1);
@@ -308,7 +308,7 @@ static int copy_fd(int in, int out, uint64_t len) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Teil 1: Entschluesselung (/dev/pup_update0 -> <entry>.dec)           */
+/* Part 1: Decryption (/dev/pup_update0 -> <entry>.dec)                */
 /* ------------------------------------------------------------------ */
 enum { IO_NOSEEK = 0, IO_ABS0, IO_BASE, IO_REL };
 
@@ -346,7 +346,7 @@ static ssize_t read_io(const dec_ctx *c, int mode, off_t rel,
 
 static ssize_t write_io(const dec_ctx *c, int mode, off_t rel,
                         const void *buf, size_t len) {
-  off_t out_base = 0; /* output_base_offset ist immer 0 */
+  off_t out_base = 0; /* output_base_offset is always 0 */
   if (seek_fd(c->out_fd, mode, out_base, rel)) return -1;
   size_t done = 0;
   while (done < len) {
@@ -452,7 +452,7 @@ static int decrypt_segment_blocks(const dec_ctx *c, uint16_t index,
   int rc = -1;
   int is_compressed = (seg->flags & 8u) != 0;
   size_t table_len = (size_t)table_seg->compressed_size;
-  uint8_t *table_plain = NULL;   /* bei zlib-Tabellen: entpackte Kopie */
+  uint8_t *table_plain = NULL;   /* for zlib tables: inflated copy */
   if (table_len == 0) return 0;
 
   uint8_t *table_buf = (uint8_t *)aligned_buf(table_len);
@@ -476,9 +476,9 @@ static int decrypt_segment_blocks(const dec_ctx *c, uint16_t index,
 
   pup_block_info *info = NULL;
   if (is_compressed) {
-    /* Ioctl-Argumente bleiben wie in decrypt.c: table_buf/table_len (wie vom
-     * Geraet geliefert). Fuer die Blockinfo-Auswertung liegt bei zlib-Tabellen
-     * (flags & 8) aber noch der komprimierte Blob vor -> entpackte Kopie. */
+    /* ioctl arguments stay as in decrypt.c: table_buf/table_len (as delivered
+     * by the device). For block info evaluation, zlib tables (flags & 8)
+     * still hold the compressed blob -> inflated copy. */
     uint8_t *base = table_buf;
     size_t base_len = table_len;
     if (table_seg->flags & 8u) {
@@ -496,7 +496,7 @@ static int decrypt_segment_blocks(const dec_ctx *c, uint16_t index,
       base_len = plain_len;
     }
     if (base_len != (32 + sizeof(pup_block_info)) * block_count) {
-      /* wie decrypt.c: nur Warnung, weiterarbeiten */
+      /* as in decrypt.c: warning only, keep going */
       LOG("  Strange segment #%u table: %llu vs %llu\n", index,
           (unsigned long long)base_len,
           (unsigned long long)((32 + sizeof(pup_block_info)) * block_count));
@@ -552,7 +552,7 @@ static int decrypt_segment_blocks(const dec_ctx *c, uint16_t index,
     if (rc < 0) {
       LOG("  Failed to decrypt block %llu of segment #%u: %d (%s)\n",
           (unsigned long long)i, index, rc, strerror(errno));
-      rc = 0; /* wie Referenz: weiter versuchen */
+      rc = 0; /* as in the reference: keep trying */
     }
     if (write_io(c, mode, rel, blk_buf, read_size) != (ssize_t)read_size) {
       LOG("  Failed to write block %llu of segment #%u\n",
@@ -659,7 +659,7 @@ end:
 }
 
 /* ------------------------------------------------------------------ */
-/* Teil 2: Extraktion (.dec -> Einzeldateien)                           */
+/* Part 2: Extraction (.dec -> individual files)                       */
 /* ------------------------------------------------------------------ */
 static const char *file_name_for_id(uint32_t id) {
   switch (id) {
@@ -768,7 +768,7 @@ static int extract_segment(int fd, const pup_segment *segs, uint16_t count,
   }
   out_fc.fd = out;
 
-  if (!(seg->flags & 0x800u)) { /* nicht blockbasiert */
+  if (!(seg->flags & 0x800u)) { /* not block-based */
     if (lseek(fd, (off_t)seg->offset, SEEK_SET) < 0) goto end;
     if (!(seg->flags & 8u)) {
       rc = copy_fd(fd, out, seg->compressed_size) == 0 ? 0 : -1;
@@ -779,7 +779,7 @@ static int extract_segment(int fd, const pup_segment *segs, uint16_t count,
     goto end;
   }
 
-  /* blockbasiert: Tabellensegment suchen */
+  /* block-based: find the table segment */
   uint16_t table_index = 0;
   int found = 0;
   for (uint16_t j = 0; j < count; j++) {
@@ -829,7 +829,7 @@ static int extract_segment(int fd, const pup_segment *segs, uint16_t count,
   blk_buf = (uint8_t *)aligned_buf(blk_cap);
   if (!blk_buf) goto end;
 
-  /* wie PUP.cpp: vor dem Block-Lesezyklus an den Segmentanfang seeken */
+  /* as in PUP.cpp: seek to the segment start before the block read loop */
   if (lseek(fd, (off_t)seg->offset, SEEK_SET) < 0) goto end;
 
   uint64_t compressed_remaining = seg->compressed_size;
@@ -977,7 +977,7 @@ static int extract_pup(const char *dec_path, const char *out_dir) {
     LOG("  Extracting %s (%llu bytes)\n", rel,
         (unsigned long long)segs[i].uncompressed_size);
     if (extract_segment(fd, segs, count, i, full)) {
-      /* wie decrypt.c: Einzelfehler loggen, Rest weiter entpacken */
+      /* as in decrypt.c: log individual errors, keep extracting the rest */
       LOG("  Failed to extract %s (continuing)\n", rel);
       rc = -1;
     }
@@ -992,14 +992,14 @@ end:
 }
 
 /* ------------------------------------------------------------------ */
-/* Hauptprogramm                                                       */
+/* Main program                                                        */
 /* ------------------------------------------------------------------ */
 static int process_entry(const bls_entry *entry) {
   char name[33], dec_path[512], out_dir[768];
   memcpy(name, entry->name, 32);
   name[32] = '\0';
 
-  /* Pfad-Traversal verhindern */
+  /* prevent path traversal */
   if (name[0] == '\0' || strchr(name, '/') || strstr(name, "..")) {
     LOG("Refusing unsafe BLS entry name\n");
     return -1;

@@ -30,8 +30,14 @@ payload.
 - [Build & send](#build--send)
 - [Output on the USB stick](#output-on-the-usb-stick)
 - [Configuration](#configuration)
+- [Verification](#verification)
+- [Troubleshooting](#troubleshooting)
 - [Limitations](#limitations)
 - [Credits](#credits)
+- [License](#license)
+
+Project page: **https://skydoy.github.io/ps5-1422-pup-decrypt-unpack/** ·
+Downloads: **[Releases](https://github.com/skydoy/ps5-1422-pup-decrypt-unpack/releases/latest)**
 
 ## On-console flow
 
@@ -129,6 +135,61 @@ Example:
 make CFLAGS="-Wall -Werror -g -DKEEP_DEC=0"
 ```
 
+## Verification
+
+The prebuilt ELF in this repository is:
+
+```
+pup1422_decrypt_unpack.elf
+SHA-256  D8EEC2E2A0E1BFD4263F11B29A8379C5A77C050F525F14FC4DFDC86013EAB3F4
+```
+
+`SHA256SUMS.txt` lists the checksums of the release files. Verify a download
+before sending it to your console:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+
+CI builds the sources in this repository with `-Wall -Werror` using the latest
+[ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) on every push, so the
+build instructions above are checked continuously.
+
+## Troubleshooting
+
+| Symptom (in `pup1422.log`) | Cause / fix |
+|---|---|
+| `No authid could open /dev/pup_update0` | The payload could not raise its privileges. Make sure the ELF is loaded through etaHEN / elfldr with kernel patches (kstuff-ng) active, then run it again. The log lists every authid candidate and its `open()` result. |
+| `Failed to open /mnt/usb0/safe.PS5UPDATE.PUP` | The USB stick is not mounted at `/mnt/usb0` or the file name/location is wrong. Use a FAT32 or exFAT stick and put the PUP in the root directory as `safe.PS5UPDATE.PUP`. |
+| `Invalid BLS header magic` | The file is not a PS5 PUP (or it is truncated/corrupted). Use the complete official 14.22 PUP and verify its SHA-256 against Sony's `UpdateList.xml`. |
+| `Invalid BLS entry count` / `Unknown BLS entry name` | The PUP is not a PS5 system update (for example a game patch or a network PUP). Only `PS5UPDATE1.PUP` / `PS5UPDATE2.PUP` (and `PROSPEROUPDATE*` aliases) are supported. |
+| `Failed to extract … (continuing)` | A single segment failed while the rest was still extracted. Check free space on the USB stick and the lines directly above the message. |
+| `ssd0.system_b`, `ssd0.system_ex_b` or `wlanbt.bin` not decrypted | Installed firmware is newer than the PUP or in a different major version (see [Limitations](#limitations)). |
+| Some extracted files look encrypted (high entropy) | Expected: individual SELF segments stay hardware-bound AES-encrypted after the PUP layer. |
+| `PS5UPDATE1.PUP.dec` is still on the stick | Default `KEEP_DEC 1`. Build with `make CFLAGS="-Wall -Werror -g -DKEEP_DEC=0"` to delete it after a successful extraction. |
+| Network PUP rejected | `file_header.flags & 1` marks network PUPs; they are not supported. Use a recovery/full PUP. |
+| Nothing in the log | Check both `/mnt/usb0/pup1422.log` and `/data/pup1422.log`; the same lines also go to `klog`. |
+
+### Sending the ELF manually
+
+On an already exploited console, the ELF can be sent directly without
+`make test`:
+
+```bash
+socat -t 0 -TCP:192.168.0.21:9021 < pup1422_decrypt_unpack.elf
+```
+
+## Brand assets
+
+| File | Size | Use |
+|---|---|---|
+| `assets/logo.svg` / `assets/logo.png` | 120×120 / 512×512 (transparent) | main mark, avatar, README |
+| `assets/favicon.png` / `assets/apple-touch-icon.png` | 64×64 / 180×180 | favicon / home screen icon |
+| `assets/banner.svg` / `assets/banner.png` | 1280×320 | README header |
+| `assets/social.svg` / `assets/social.png` | 1280×640 | GitHub social preview, link cards |
+
+Palette: cyan `#21d9f3`, pink `#ff2d91`, background `#070b16`, text `#eaf3ff`.
+
 ## Limitations
 
 (Unchanged compared to the individual tools)
@@ -159,3 +220,13 @@ make CFLAGS="-Wall -Werror -g -DKEEP_DEC=0"
 
 Only for your own console and research. No Sony binaries, no keys and no
 firmware files in this repository.
+
+## License
+
+[GNU General Public License v3.0](LICENSE) (GPL-3.0), compatible with the
+GPL-3.0-licensed [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) used
+to build the payload.
+
+Third-party research and tools referenced above (zecoxao's
+`ps5-pup-decrypt` / `ps5-pup-unpacker`, the SDK, and the work named in the
+credits) remain the property of their respective authors.

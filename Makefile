@@ -1,10 +1,10 @@
 # PS5 14.22 PUP decrypt + unpack (single payload)
 #
 #   export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-#   export PS5_HOST=<ip deiner PS5>
+#   export PS5_HOST=<IP of your PS5>
 #   export PS5_PORT=9021
-#   make            # pup1422_decrypt_unpack.elf bauen
-#   make test       # an den ELF-Loader (elfldr/etaHEN) senden
+#   make            # build pup1422_decrypt_unpack.elf
+#   make test       # send to the ELF loader (elfldr/etaHEN)
 #
 # SDK: https://github.com/ps5-payload-dev/sdk
 

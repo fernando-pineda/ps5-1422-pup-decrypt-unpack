@@ -1,0 +1,2 @@
+d8eec2e2a0e1bfd4263f11b29a8379c5a77c050f525f14fc4dfdc86013eab3f4  pup1422_decrypt_unpack.elf
+cc61d342692811e1dee1addebd3674f7a05173ad1c401a1d563deb051ddc4986  pup1422_tool_komplett.zip

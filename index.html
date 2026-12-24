@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PS5 14.22 PUP decrypt + unpack — single payload</title>
+<meta name="description" content="A single PS5 14.22 payload that decrypts a PUP on the console and unpacks it in the same process. No PC tool, no keys in the payload.">
+<meta name="theme-color" content="#070b16">
+<meta property="og:title" content="PS5 14.22 PUP decrypt + unpack — single payload">
+<meta property="og:description" content="Decrypt and unpack a PS5 14.22 PUP on the console itself: one ELF, USB output, no keys in the payload.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://skydoy.github.io/ps5-1422-pup-decrypt-unpack/assets/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<style>
+  :root {
+    --bg:#050711; --bg2:#070b16; --panel:#0c1626; --line:#183449;
+    --cyan:#21d9f3; --pink:#ff2d91; --text:#eaf3ff; --muted:#8190aa; --muted2:#6fa8c8;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    margin:0; color:var(--text); font-family:"Segoe UI",Arial,Helvetica,sans-serif;
+    line-height:1.6;
+    background:
+      radial-gradient(ellipse at 8% 0%,#3a1033aa,transparent 42%),
+      radial-gradient(ellipse at 95% 12%,#063a4b88,transparent 44%),
+      linear-gradient(145deg,var(--bg),var(--bg2) 55%,#050711);
+    background-attachment:fixed;
+  }
+  body::before {
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);
+    background-size:32px 32px;
+  }
+  a { color:var(--cyan); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  a:focus-visible, .btn:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; border-radius:6px; }
+  .wrap { position:relative; width:min(1080px,100%); margin:auto; padding:0 22px 64px; }
+
+  header.top { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 0; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:1.6px; color:var(--text); }
+  .brand img { width:30px; height:30px; display:block; }
+  .brand span { color:var(--cyan); }
+  nav.top-nav { display:flex; gap:18px; font-size:14px; flex-wrap:wrap; justify-content:flex-end; }
+  nav.top-nav a { color:var(--muted); }
+  nav.top-nav a:hover { color:var(--text); text-decoration:none; }
+
+  .hero { padding:18px 0 8px; text-align:center; }
+  .hero-banner { display:block; width:100%; height:auto; border-radius:14px; border:1px solid var(--line); box-shadow:0 24px 60px #00000080; }
+  .hero p.lead { max-width:760px; margin:26px auto 0; font-size:clamp(16px,2.1vw,19px); color:#c9d8ec; }
+  .badges { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:22px 0 0; }
+  .badge { font:600 11px ui-monospace,Consolas,monospace; letter-spacing:1px; padding:7px 13px; border-radius:999px; border:1px solid var(--line); color:#cfe6f7; background:#0a1422cc; }
+  .badge b { color:var(--cyan); font-weight:700; }
+  .badge.pink b { color:var(--pink); }
+  .cta { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin:30px 0 6px; }
+  .btn { display:inline-flex; align-items:center; gap:9px; padding:13px 24px; border-radius:999px; font-weight:700; font-size:15px; letter-spacing:.3px; transition:transform .15s ease, box-shadow .15s ease; }
+  .btn:hover { text-decoration:none; transform:translateY(-1px); }
+  .btn.primary { color:#180710; background:linear-gradient(100deg,var(--cyan),var(--pink)); box-shadow:0 10px 30px #ff2d9133; }
+  .btn.ghost { color:var(--text); border:1px solid var(--line); background:#0a142299; }
+  .btn.ghost:hover { border-color:var(--cyan); }
+  .subnote { color:var(--muted); font-size:13px; margin:12px 0 0; }
+  code, pre { font-family:ui-monospace,Consolas,"Cascadia Mono",monospace; }
+  code { font-size:.92em; color:#bfe9f7; }
+  p code, li code, td code { background:#0a1422; border:1px solid #142b40; border-radius:5px; padding:1px 6px; }
+
+  section { margin-top:58px; }
+  h2 { font-size:clamp(21px,3vw,28px); letter-spacing:.2px; margin:0 0 8px; }
+  h2 em { font-style:normal; color:var(--pink); }
+  .section-sub { color:var(--muted); margin:0 0 22px; max-width:720px; }
+
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .card { background:linear-gradient(150deg,#0c1626f2,#091120f2); border:1px solid var(--line); border-radius:14px; padding:22px 22px 20px; }
+  .card .num { font:700 11px ui-monospace,Consolas,monospace; letter-spacing:2px; color:var(--muted2); }
+  .card h3 { margin:8px 0 8px; font-size:18px; }
+  .card h3 span.c { color:var(--cyan); }
+  .card h3 span.p { color:var(--pink); }
+  .card p { margin:0; color:#a8b8cf; font-size:14.5px; }
+  .card .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:7px; vertical-align:1px; }
+
+  .steps { counter-reset:step; display:grid; gap:12px; margin:0; padding:0; list-style:none; }
+  .steps li { counter-increment:step; position:relative; padding:14px 18px 14px 56px; background:#0a1422cc; border:1px solid var(--line); border-radius:12px; color:#c9d8ec; font-size:15px; }
+  .steps li::before { content:counter(step); position:absolute; left:16px; top:13px; width:26px; height:26px; display:grid; place-items:center; border-radius:50%; font:700 12px ui-monospace,Consolas,monospace; color:#070b16; background:linear-gradient(135deg,var(--cyan),var(--pink)); }
+
+  pre.box { background:#070e1a; border:1px solid var(--line); border-radius:12px; padding:18px 20px; overflow-x:auto; font-size:13.5px; line-height:1.65; color:#cfe6f7; margin:0; }
+  pre.box.wrapcode { white-space:pre-wrap; overflow-wrap:anywhere; }
+  pre.box .c { color:#6b7f99; }
+  pre.box .k { color:var(--cyan); }
+  pre.box .p { color:#ff7ab8; }
+  .split { display:grid; grid-template-columns:1.05fr .95fr; gap:16px; align-items:start; }
+
+  table { width:100%; border-collapse:collapse; font-size:14px; background:#0a142299; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:11px 14px; border-bottom:1px solid #12273b; vertical-align:top; }
+  th { font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted2); background:#0c1626; }
+  tr:last-child td { border-bottom:none; }
+  td:first-child { color:#cfe6f7; white-space:nowrap; }
+  td { color:#a8b8cf; }
+
+  .limits { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin:0; padding:0; list-style:none; }
+  .limits li { font-size:14px; color:#a8b8cf; padding:14px 16px 14px 40px; position:relative; background:#0a1422cc; border:1px solid var(--line); border-radius:12px; }
+  .limits li::before { content:"!"; position:absolute; left:15px; top:12px; width:18px; height:18px; display:grid; place-items:center; border-radius:50%; background:#ff2d9122; border:1px solid #ff2d9166; color:#ff7ab8; font:700 11px ui-monospace,Consolas,monospace; }
+
+  footer { margin-top:62px; padding-top:22px; border-top:1px solid #ffffff14; color:var(--muted); font-size:13px; }
+  footer .row { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  footer a { color:#9fc6e3; }
+  .fine { margin-top:10px; font-size:12px; color:#6b7f99; }
+
+  @media (max-width:860px) {
+    .cards { grid-template-columns:1fr; }
+    .split { grid-template-columns:1fr; }
+    .limits { grid-template-columns:1fr; }
+    td:first-child { white-space:normal; }
+  }
+  @media (max-width:620px) {
+    nav.top-nav { display:none; }
+    .hero-banner { border-radius:10px; }
+    th, td { padding:9px 10px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto; }
+    .btn { transition:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <a class="brand" href="#top" aria-label="PS5 14.22 PUP decrypt + unpack — home">
+      <img src="assets/logo.svg" alt="" width="30" height="30">
+      <span>PUP</span>&nbsp;1422
+    </a>
+    <nav class="top-nav" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#quick-start">Quick start</a>
+      <a href="#output">Output</a>
+      <a href="#limits">Limits</a>
+      <a href="#faq">Troubleshooting</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <img class="hero-banner" src="assets/banner.svg" alt="PS5 14.22 PUP — decrypt + unpack, single payload" width="1280" height="320">
+      <p class="lead">One payload for PlayStation 5 firmware <strong>14.22</strong> that decrypts a PUP on the console and unpacks it in the same process — no PC tool, no keys in the payload.</p>
+      <div class="badges" aria-label="Highlights">
+        <span class="badge"><b>firmware</b> 14.22</span>
+        <span class="badge pink"><b>payload</b> single ELF</span>
+        <span class="badge"><b>output</b> USB files</span>
+        <span class="badge pink"><b>license</b> GPL-3.0</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/skydoy/ps5-1422-pup-decrypt-unpack/releases/latest">Download latest release</a>
+        <a class="btn ghost" href="https://github.com/skydoy/ps5-1422-pup-decrypt-unpack">View source on GitHub</a>
+      </div>
+      <p class="subnote">By KernelKatio88 &amp; team · KernelKatio88 · skydoy · OVERDRIVE</p>
+    </div>
+
+    <section id="how" aria-labelledby="how-h">
+      <h2 id="how-h">What it does</h2>
+      <p class="section-sub">The two jobs of the PUP toolchain — decrypt and unpack — combined in one ELF that runs on the console.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="num">01 · DECRYPT</div>
+          <h3><span class="dot" style="background:var(--cyan)"></span><span class="c">Console-side</span> oracle</h3>
+          <p>Uses <code>/dev/pup_update0</code> (ioctls <code>0xC0104401</code>–<code>0xC0284406</code>) so the PS5 decrypts its own PUP. The AES keys stay in the security processor and hardware key slots.</p>
+        </article>
+        <article class="card">
+          <div class="num">02 · UNPACK</div>
+          <h3><span class="dot" style="background:#9d7cd2"></span><span class="c">Streaming</span> inflate</h3>
+          <p>Reads the decrypted PUP, inflates zlib segments, walks the block tables and writes every segment under its ID-based file name — with an own RFC 1950/1951 inflate.</p>
+        </article>
+        <article class="card">
+          <div class="num">03 · OUTPUT</div>
+          <h3><span class="dot" style="background:var(--pink)"></span><span class="p">USB</span> ready</h3>
+          <p>Everything lands on the USB stick: <code>PS5UPDATE1.PUP.dec</code>, <code>pup_extracted/PS5UPDATE1.PUP/…</code> and a full <code>pup1422.log</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="quick-start" aria-labelledby="quick-h">
+      <h2 id="quick-h">Quick <em>start</em></h2>
+      <p class="section-sub">Prepare the stick, load the payload, collect the files.</p>
+      <div class="split">
+        <ol class="steps">
+          <li>Format a USB stick as <strong>exFAT</strong> or <strong>FAT32</strong> and copy the official <strong>14.22 PUP</strong> to its root as <code>safe.PS5UPDATE.PUP</code>. Verify the SHA-256 against Sony's <code>UpdateList.xml</code>.</li>
+          <li>Get an initial entry point on 14.22 (WebKit exploit → ELF loader on TCP 9021, or etaHEN with kstuff-ng active).</li>
+          <li>Send <code>pup1422_decrypt_unpack.elf</code> with <code>make test PS5_HOST=&lt;ps5-ip&gt;</code> or <code>socat -t 0 -TCP:&lt;ps5-ip&gt;:9021 &lt; pup1422_decrypt_unpack.elf</code>.</li>
+          <li>Wait for <code>Finished (rc=0)</code> in <code>/mnt/usb0/pup1422.log</code>; the extracted files are in <code>/mnt/usb0/pup_extracted/</code>.</li>
+        </ol>
+        <pre class="box wrapcode" aria-label="Build and send commands"><span class="c"># build with the PS5 payload SDK</span>
+wget https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.zip
+sudo unzip -d /opt ps5-payload-sdk.zip
+export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
+export PS5_HOST=<span class="k">192.168.0.21</span>
+export PS5_PORT=<span class="k">9021</span>
+
+<span class="c"># build the ELF, then send it to the loader</span>
+make
+make test
+
+<span class="c"># or send it manually</span>
+socat -t 0 -TCP:$PS5_HOST:$PS5_PORT &lt; pup1422_decrypt_unpack.elf</pre>
+      </div>
+    </section>
+
+    <section id="output" aria-labelledby="output-h">
+      <h2 id="output-h">Output on the <em>USB stick</em></h2>
+      <p class="section-sub">Everything the payload writes, and where to find it.</p>
+      <div class="split">
+        <pre class="box" aria-label="USB output tree">/mnt/usb0/
+├── PS5UPDATE1.PUP.dec            <span class="c"># decrypted PUP (intermediate)</span>
+├── PS5UPDATE2.PUP.dec            <span class="c"># only for a recovery PUP</span>
+├── pup1422.log                   <span class="c"># full log (copy in /data too)</span>
+└── pup_extracted/
+    └── PS5UPDATE1.PUP/
+        ├── 1_eula.xml
+        ├── 5_kernel.bin
+        ├── 11_titania.bls
+        ├── tables/…_for_….img
+        ├── dev/515_ssd0.system_b
+        ├── unknown/&lt;ID&gt;.img
+        └── …</pre>
+        <div>
+          <table aria-label="Configuration defines">
+            <thead><tr><th scope="col">Define</th><th scope="col">Default / meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>INPUT_PUP</code></td><td><code>/mnt/usb0/safe.PS5UPDATE.PUP</code></td></tr>
+              <tr><td><code>OUTPUT_ROOT</code></td><td><code>/mnt/usb0/pup_extracted</code></td></tr>
+              <tr><td><code>DEC_DIR</code></td><td><code>/mnt/usb0</code> — intermediate <code>.dec</code></td></tr>
+              <tr><td><code>PUP_DEVICE</code></td><td><code>/dev/pup_update0</code></td></tr>
+              <tr><td><code>KEEP_DEC</code></td><td><code>1</code> — set <code>0</code> to delete the <code>.dec</code> after success</td></tr>
+            </tbody>
+          </table>
+          <p class="subnote">All defines can be overridden at build time: <code>make CFLAGS="-Wall -Werror -g -DKEEP_DEC=0"</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="limits" aria-labelledby="limits-h">
+      <h2 id="limits-h">Limits and <em>requirements</em></h2>
+      <p class="section-sub">Unchanged compared to the individual tools — know these before you start.</p>
+      <ul class="limits">
+        <li><code>ssd0.system_b</code>, <code>ssd0.system_ex_b</code> and <code>wlanbt.bin</code> are only decrypted if the installed firmware is ≤ the target PUP and in the same major version (14.20 → 14.22 is fine; 13.60 → 14.22 is not).</li>
+        <li>After the PUP layer, individual SELF segments stay hardware-bound AES-encrypted (entropy ≈ 7.99 bit/byte). That is expected, not a bug.</li>
+        <li>Network PUPs (<code>file_header.flags &amp; 1</code>) are rejected.</li>
+        <li>You need an entry point for 14.22 (WebKit exploit → ELF loader or etaHEN); the payload then raises its own privileges.</li>
+        <li>The payload is for your own console and research only. No Sony binaries, keys or firmware files are in the repository.</li>
+        <li>Verify the ELF SHA-256 before use: <code>D8EEC2E2…EAB3F4</code> — full value in the README and <code>SHA256SUMS.txt</code>.</li>
+      </ul>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-h">
+      <h2 id="faq-h">Trouble<em>shooting</em></h2>
+      <p class="section-sub">The most common lines from <code>pup1422.log</code> and what they mean. Full table in the README.</p>
+      <table aria-label="Troubleshooting table">
+        <thead><tr><th scope="col">Message</th><th scope="col">Fix</th></tr></thead>
+        <tbody>
+          <tr><td><code>No authid could open /dev/pup_update0</code></td><td>Privilege escalation failed: load through etaHEN / elfldr with kstuff-ng active and retry. The log shows every authid candidate.</td></tr>
+          <tr><td><code>Failed to open /mnt/usb0/safe.PS5UPDATE.PUP</code></td><td>USB not mounted at <code>/mnt/usb0</code> or file missing. Use FAT32/exFAT and the exact file name in the root directory.</td></tr>
+          <tr><td><code>Invalid BLS header magic</code></td><td>Not a PS5 PUP or file corrupted — use the complete official 14.22 PUP and verify its SHA-256.</td></tr>
+          <tr><td><code>Failed to extract … (continuing)</code></td><td>One segment failed while the rest was extracted. Check free space and the lines above the message.</td></tr>
+          <tr><td><code>PS5UPDATE1.PUP.dec</code> still on the stick</td><td>Default <code>KEEP_DEC 1</code>. Build with <code>-DKEEP_DEC=0</code> to delete it after success.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    <div class="row">
+      <span>PS5 14.22 PUP decrypt + unpack · by KernelKatio88 &amp; team</span>
+      <span>
+        <a href="https://github.com/skydoy/ps5-1422-pup-decrypt-unpack">GitHub</a> ·
+        <a href="https://github.com/skydoy/ps5-1422-pup-decrypt-unpack/releases/latest">Releases</a> ·
+        <a href="https://github.com/skydoy/ps5-1422-pup-decrypt-unpack#readme">README</a> ·
+        <a href="https://github.com/skydoy/ps5-1422-pup-decrypt-unpack/blob/main/LICENSE">GPL-3.0</a>
+      </span>
+    </div>
+    <p class="fine">Credits: KernelKatio88 &amp; team (skydoy, OVERDRIVE), zecoxao (ps5-pup-decrypt, ps5-pup-unpacker), ps5-payload-dev (SDK). Only for your own console and research. No Sony binaries, keys or firmware files in this repository.</p>
+  </footer>
+</div>
+</body>
+</html>
