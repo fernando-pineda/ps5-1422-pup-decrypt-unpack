@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="PS5 14.22 PUP decrypt + unpack mark">
+  <defs>
+    <linearGradient id="pup-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff2d91"/>
+      <stop offset="1" stop-color="#21d9f3"/>
+    </linearGradient>
+    <linearGradient id="pup-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#21d9f3"/>
+      <stop offset="1" stop-color="#ff2d91"/>
+    </linearGradient>
+  </defs>
+  <path d="M60 5 L107 32 V88 L60 115 L13 88 V32 Z" fill="#070b16" stroke="url(#pup-ring)" stroke-width="3.5" stroke-linejoin="round"/>
+  <g fill="url(#pup-bar)">
+    <rect x="32" y="32" width="56" height="9" rx="4.5"/>
+    <rect x="40" y="46.5" width="40" height="9" rx="4.5"/>
+    <rect x="48" y="61" width="24" height="9" rx="4.5"/>
+  </g>
+  <path d="M60 79 V94 M52 86 L60 94 L68 86" fill="none" stroke="url(#pup-bar)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
